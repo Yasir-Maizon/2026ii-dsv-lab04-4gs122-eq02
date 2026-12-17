@@ -1,4 +1,4 @@
-/* prestamos.js · Integrante C · catalogo.html
+/* prestamos.js · Proyecto Semestral · catalogo.html
    «Mis préstamos» desde data/cuenta.json y la regla de renovación. */
 
 const MAX_RENOVACIONES = 3;
@@ -12,22 +12,34 @@ const avisoRenovacion = document.querySelector("#aviso-renovacion");
 
 let cuenta = null;
 
-// Crear una fecha legible
-function crearFecha(iso) {
-  const time = document.createElement("time");
-  time.dateTime = iso;
-  time.textContent = new Date(`${iso}T12:00`).toLocaleDateString("es-PA", {
+// Convertir "YYYY-MM-DD" a Date en mediodía UTC para evitar desfases
+function parsearFechaISO(iso) {
+  const [anio, mes, dia] = String(iso).split("-").map(Number);
+  return new Date(Date.UTC(anio, (mes || 1) - 1, dia || 1, 12, 0, 0));
+}
+
+// Formatear fecha legible en español
+function formatearFechaLegible(iso) {
+  return parsearFechaISO(iso).toLocaleDateString("es-PA", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   });
+}
+
+// Crear elemento <time> legible
+function crearFecha(iso) {
+  const time = document.createElement("time");
+  time.dateTime = iso;
+  time.textContent = formatearFechaLegible(iso);
   return time;
 }
 
-// Sumar días a una fecha
+// Sumar días a una fecha ISO y devolver "YYYY-MM-DD"
 function sumarDias(iso, dias) {
-  const fecha = new Date(`${iso}T12:00`);
-  fecha.setDate(fecha.getDate() + dias);
+  const fecha = parsearFechaISO(iso);
+  fecha.setUTCDate(fecha.getUTCDate() + dias);
   return fecha.toISOString().slice(0, 10);
 }
 
@@ -74,8 +86,7 @@ function crearFilaPrestamo(prestamo, indice) {
 
   // 5. Número de renovaciones
   const renovaciones = document.createElement("td");
-  renovaciones.textContent =
-    `${prestamo.renovaciones} de ${MAX_RENOVACIONES}`;
+  renovaciones.textContent = `${prestamo.renovaciones} de ${MAX_RENOVACIONES}`;
 
   if (prestamo.renovaciones >= MAX_RENOVACIONES) {
     renovaciones.classList.add("limite");
@@ -118,11 +129,13 @@ function pintarPrestamos() {
     ...cuenta.prestamos.map(crearFilaPrestamo)
   );
 
-  totalPrestamos.textContent = cuenta.prestamos.length;
+  if (totalPrestamos) {
+    totalPrestamos.textContent = cuenta.prestamos.length;
+  }
 }
 
 // C4: Un solo manejador para todos los botones Renovar
-cuerpoPrestamos.addEventListener("click", (evento) => {
+cuerpoPrestamos?.addEventListener("click", (evento) => {
   const boton = evento.target.closest("button.renovar");
 
   if (!boton) {
@@ -130,12 +143,17 @@ cuerpoPrestamos.addEventListener("click", (evento) => {
   }
 
   const prestamo = cuenta.prestamos[boton.dataset.indice];
+  if (!prestamo) {
+    return;
+  }
 
   // Comprobar nuevamente las restricciones
   const motivo = motivoParaNoRenovar(prestamo);
 
   if (motivo) {
-    avisoRenovacion.textContent = motivo;
+    if (avisoRenovacion) {
+      avisoRenovacion.textContent = motivo;
+    }
     return;
   }
 
@@ -148,12 +166,19 @@ cuerpoPrestamos.addEventListener("click", (evento) => {
 
   pintarPrestamos();
 
-  avisoRenovacion.textContent =
-    `Renovaste «${prestamo.titulo}». Nueva fecha de devolución: ${prestamo.devolver}.`;
+  if (avisoRenovacion) {
+    const fechaLegible = formatearFechaLegible(prestamo.devolver);
+    avisoRenovacion.textContent =
+      `Renovaste «${prestamo.titulo}». Nueva fecha de devolución: ${fechaLegible}.`;
+  }
 });
 
 // C5: Cargar los préstamos desde el archivo JSON
 async function cargarPrestamos() {
+  if (!cuerpoPrestamos || !estadoPrestamos) {
+    return;
+  }
+
   estadoPrestamos.classList.remove("con-error");
   estadoPrestamos.textContent = "Cargando tus préstamos…";
 
