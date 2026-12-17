@@ -1,14 +1,40 @@
-/* catalogo.js · Integrante B · catalogo.html
-   Construye la tabla «Colección General» desde data/catalogo.json.
-   Completa los TODO en orden, con la guía abierta (E02). */
+/* catalogo.js · Proyecto Semestral · catalogo.html
+   Construye la tabla «Colección General» desde data/catalogo.json
+   y muestra la fecha de actualización del catálogo (RC2). */
 
-// TODO B1 Referencias (ya escritas)
+// Referencias al DOM
 const cuerpoCatalogo = document.querySelector("#cuerpo-catalogo");
 const estadoCatalogo = document.querySelector("#estado-catalogo");
+const actualizacionCatalogo = document.querySelector("#actualizacion-catalogo");
 
-// B2 Función auxiliar YA RESUELTA: una celda <td> con su texto y, si se indica, su atributo headers.
-//   crearCeldaLibro("Jon Duckett")                → <td>Jon Duckett</td>
-//   crearCeldaLibro(1, "lib-3 ej-sala")           → <td headers="lib-3 ej-sala">1</td>
+// Formatear fecha ISO "YYYY-MM-DD" en mediodía UTC para evitar desfases
+function formatearFechaCatalogo(iso) {
+  const [anio, mes, dia] = String(iso).split("-").map(Number);
+  const fecha = new Date(Date.UTC(anio, (mes || 1) - 1, dia || 1, 12, 0, 0));
+  return fecha.toLocaleDateString("es-PA", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+// RC2: Renderizar la fecha de actualización en <time datetime="...">
+function renderizarActualizacion(iso) {
+  if (!actualizacionCatalogo || !iso) {
+    return;
+  }
+
+  actualizacionCatalogo.textContent = "Catálogo actualizado: ";
+
+  const time = document.createElement("time");
+  time.dateTime = iso;
+  time.textContent = formatearFechaCatalogo(iso);
+
+  actualizacionCatalogo.append(time);
+}
+
+// Función auxiliar: una celda <td> con su texto y, si se indica, su atributo headers.
 function crearCeldaLibro(texto, headers) {
   const td = document.createElement("td");
   td.textContent = texto;
@@ -16,7 +42,7 @@ function crearCeldaLibro(texto, headers) {
   return td;
 }
 
-// TODO B3 crearFilaLibro(libro, numero): un <tr> igual a los del Laboratorio 3.
+// crearFilaLibro(libro, numero): un <tr> con encabezados y celdas accesibles.
 function crearFilaLibro(libro, numero) {
   const id = `lib-${numero}`;
   const fila = document.createElement("tr");
@@ -46,8 +72,12 @@ function crearFilaLibro(libro, numero) {
   return fila;
 }
 
-// TODO B4 cargarCatalogo(): fetch, estados de carga y error, y las filas en la tabla.
+// cargarCatalogo(): fetch, estados de carga y error, fecha RC2 y filas de la tabla.
 async function cargarCatalogo() {
+  if (!cuerpoCatalogo || !estadoCatalogo) {
+    return;
+  }
+
   // Estado «cargando»
   estadoCatalogo.classList.remove("con-error");
   estadoCatalogo.textContent = "Cargando el catálogo…";
@@ -58,6 +88,9 @@ async function cargarCatalogo() {
       throw new Error(`el servidor respondió ${respuesta.status}`);
     }
     const datos = await respuesta.json();
+
+    renderizarActualizacion(datos.actualizado);
+
     const filas = datos.libros.map((libro, i) => crearFilaLibro(libro, i + 1));
     cuerpoCatalogo.replaceChildren(...filas);
     estadoCatalogo.textContent = ""; // todo bien: el estado se oculta solo
@@ -68,10 +101,9 @@ async function cargarCatalogo() {
     const reintentar = document.createElement("button");
     reintentar.type = "button";
     reintentar.textContent = "Reintentar";
-    reintentar.addEventListener("click", cargarCatalogo); // vuelve a intentarlo
+    reintentar.addEventListener("click", cargarCatalogo);
     estadoCatalogo.append(reintentar);
   }
 }
 
-// TODO B5 Quita las barras de la línea siguiente cuando cargarCatalogo esté escrita.
 cargarCatalogo();
